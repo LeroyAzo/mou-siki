@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mou-Siki — Arcade Rhythm</title>
+<meta name="description" content="Mou-Siki: sube cualquier canción, se auto-chartea por DSP y se juega en cuatro carriles.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body data-state="select">
+
+<video id="bgVideo" class="bg-video" muted playsinline preload="auto" aria-hidden="true"></video>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div class="grain"></div>
+<div class="vig"></div>
+
+<!-- ================= HUD ================= -->
+<div class="hud" id="hud" data-on="0">
+  <div class="tl">
+    <div class="brand">Mou-Siki</div>
+    <div class="meta"><span id="diffName">Normal</span><i></i><span id="mode">arcade</span></div>
+    <div class="life">
+      <div class="life-lbl">vida</div>
+      <div class="life-track">
+        <i id="lifeFill"></i>
+        <div class="life-segs"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tr">
+    <div class="lbl">score</div>
+    <div class="score" id="score">000 000</div>
+    <div class="mult" id="mult">x1</div>
+  </div>
+
+  <div class="center">
+    <div class="judge" id="judge"></div>
+    <div class="combo"><b id="comboNum">000</b><span>combo</span></div>
+  </div>
+
+  <div class="count" id="count" hidden>3</div>
+
+  <div class="progress"><i id="progressFill"></i></div>
+
+  <div class="keys" id="keys"></div>
+
+  <div class="br"><span id="songName">—</span></div>
+</div>
+
+<!-- ================= ARCADE TITLE / SELECT ================= -->
+<section class="screen select" id="screenSelect">
+  <div class="beams" aria-hidden="true"></div>
+
+  <div class="arcade-stage">
+    <!-- LOGO MARQUEE -->
+    <header class="marquee">
+      <div class="marquee-tag">4-LANE DSP RHYTHM SYSTEM · REV 1.0</div>
+      <h1 class="logo-sign" data-text="MOU-SIKI">
+        <span>Mou-Siki</span>
+      </h1>
+      <div class="marquee-sub">AUTO-CHARTING ARCADE · VICTRIX VFG PRO READY</div>
+    </header>
+
+    <!-- GABINETE CENTRAL CON PESTAÑAS LATERALES -->
+    <div class="cabinet-wrap">
+      <!-- trazos de circuito decorativos (ref 1) -->
+      <svg class="circuit-bg" viewBox="0 0 760 440" aria-hidden="true">
+        <g stroke="currentColor" stroke-width="1.2" fill="none">
+          <path d="M90 60 H20 L5 75 V140 M670 60 H740 L755 75 V140"/>
+          <path d="M90 380 H30 L12 362 V295 M670 380 H730 L748 362 V295"/>
+          <path d="M140 20 V4 H230 M620 20 V4 H530"/>
+          <path d="M140 420 V436 H240 M620 420 V436 H520"/>
+          <circle cx="5" cy="140" r="3.5"/><circle cx="755" cy="140" r="3.5"/>
+          <circle cx="12" cy="295" r="3.5"/><circle cx="748" cy="295" r="3.5"/>
+          <circle cx="230" cy="4" r="3"/><circle cx="530" cy="4" r="3"/>
+          <circle cx="240" cy="436" r="3"/><circle cx="520" cy="436" r="3"/>
+        </g>
+      </svg>
+
+      <!-- pestañas chevron a la izquierda (ref 2) -->
+      <nav class="side-tabs" aria-label="Secciones del menú">
+        <button type="button" class="side-tab on" data-open-tab="play" title="Jugar">
+          <svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="side-tab" data-open-tab="controls" title="Mando y Teclas">
+          <svg viewBox="0 0 24 24"><path d="M6 9h12a4 4 0 0 1 3.8 5.2l-1.1 3.4a2.5 2.5 0 0 1-4.2.9L14.6 16H9.4l-1.9 2.5a2.5 2.5 0 0 1-4.2-.9L2.2 14.2A4 4 0 0 1 6 9zm2 2v2h2v-2H8zm7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="side-tab" data-open-tab="audio" title="Calibración y Audio">
+          <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zm-2.5-8.2v2.1a7 7 0 0 1 0 12.2v2.1a9 9 0 0 0 0-16.4z" fill="currentColor"/></svg>
+        </button>
+      </nav>
+
+      <!-- CAJA PRINCIPAL CON MUESCAS (ref 1 + ref 2) -->
+      <div class="cabinet" id="cabinet">
+        <div class="cab-head">
+          <span class="cab-title">SELECT TRACK &amp; SETUP</span>
+          <span class="cab-led"><i></i>DSP READY</span>
+        </div>
+
+        <div class="arcade-list" id="arcadeList" role="menu">
+          <!-- FILA 0: SELECTOR DE PISTA + LAUNCH -->
+          <div class="a-row a-track is-focus" id="btnTest" data-row="0" data-ctrl="track" tabindex="0">
+            <span class="a-tag" id="trackTag">STAGE 01</span>
+            <div class="track-pick">
+              <button type="button" class="arr" data-step="-1" aria-label="Canción anterior">◀</button>
+              <button type="button" class="track-launch" id="btnLaunchTrack">
+                <span class="a-main" id="trackTitle">JUGAR «PULSE 124»</span>
+                <span class="track-sub" id="trackMeta">124 BPM · 0:32 · SYNTH</span>
+              </button>
+              <button type="button" class="arr" data-step="1" aria-label="Canción siguiente">▶</button>
+            </div>
+            <button type="button" class="a-play-pill" id="btnPlayPill" title="Iniciar partida">JUGAR ▶</button>
+          </div>
+
+          <!-- TIRA DE CANCIONES GUARDADAS + RÉCORD POR DIFICULTAD -->
+          <div class="track-shelf">
+            <div class="saved-strip" id="savedStrip" aria-label="Canciones guardadas"></div>
+            <div class="rec-strip" id="recStrip">
+              <span class="rec-k">RÉCORD <b id="recDiffLbl">NORMAL</b></span>
+              <span class="rec-v">RANK <b id="recRank">—</b></span>
+              <span class="rec-v">SCORE <b id="recScore">000 000</b></span>
+              <span class="rec-v">ACC <b id="recAcc">—</b></span>
+              <span class="rec-v">COMBO <b id="recCombo">—</b></span>
+            </div>
+          </div>
+
+          <!-- FILA 1: SUBIR CANCIÓN -->
+          <label class="a-row a-action a-upload" id="drop" data-row="1" tabindex="0">
+            <input type="file" id="file" accept="audio/*,video/*">
+            <span class="a-tag">+ SUBIR</span>
+            <span class="a-main">AÑADIR CANCIÓN A TU BIBLIOTECA <u>(ARRASTRA O PULSA)</u></span>
+            <span class="a-right">SE GUARDA EN NAVEGADOR<em>↥</em></span>
+          </label>
+
+          <!-- FILA 2: DIFICULTAD -->
+          <div class="a-row a-opt" data-row="2" data-ctrl="diff" tabindex="0">
+            <span class="a-lbl">Dificultad</span>
+            <div class="a-val">
+              <button type="button" class="arr" data-step="-1" aria-label="Anterior">◀</button>
+              <div class="seg" id="diffSeg">
+                <button type="button" data-diff="easy">Fácil</button>
+                <button type="button" data-diff="normal">Normal</button>
+                <button type="button" data-diff="hard">Difícil</button>
+                <button type="button" data-diff="expert">Extremo</button>
+              </div>
+              <button type="button" class="arr" data-step="1" aria-label="Siguiente">▶</button>
+            </div>
+          </div>
+
+          <!-- FILA 3: VELOCIDAD DE NOTA -->
+          <div class="a-row a-opt" data-row="3" data-ctrl="speed" tabindex="0">
+            <span class="a-lbl">Velocidad de pista</span>
+            <div class="a-val">
+              <button type="button" class="arr" data-step="-1" aria-label="Reducir">◀</button>
+              <div class="bar-meter" id="speedMeter">
+                <div class="bar-ticks" data-ticks="12"></div>
+                <b class="bar-num" id="speedVal">1.0×</b>
+                <input id="speed" type="range" min="0.6" max="1.8" step="0.05" value="1" aria-label="Velocidad">
+              </div>
+              <button type="button" class="arr" data-step="1" aria-label="Aumentar">▶</button>
+            </div>
+          </div>
+
+          <!-- FILA 4: OFFSET LATENCIA -->
+          <div class="a-row a-opt" data-row="4" data-ctrl="offset" tabindex="0">
+            <span class="a-lbl">Offset de audio</span>
+            <div class="a-val">
+              <button type="button" class="arr" data-step="-1" aria-label="Reducir">◀</button>
+              <div class="bar-meter" id="offsetMeter">
+                <div class="bar-ticks" data-ticks="12"></div>
+                <b class="bar-num" id="offsetVal">0 ms</b>
+                <input id="offset" type="range" min="-200" max="200" step="5" value="0" aria-label="Offset">
+              </div>
+              <button type="button" class="arr" data-step="1" aria-label="Aumentar">▶</button>
+            </div>
+          </div>
+
+          <!-- FILA 5: VOLUMEN -->
+          <div class="a-row a-opt" data-row="5" data-ctrl="volume" tabindex="0">
+            <span class="a-lbl">Volumen maestro</span>
+            <div class="a-val">
+              <button type="button" class="arr" data-step="-1" aria-label="Reducir">◀</button>
+              <div class="bar-meter" id="volumeMeter">
+                <div class="bar-ticks" data-ticks="12"></div>
+                <b class="bar-num" id="volumeVal">90%</b>
+                <input id="volume" type="range" min="0" max="100" step="5" value="90" aria-label="Volumen">
+              </div>
+              <button type="button" class="arr" data-step="1" aria-label="Aumentar">▶</button>
+            </div>
+          </div>
+
+          <!-- FILA 6: MAPEO Y CALIBRACIÓN -->
+          <button type="button" class="a-row a-action a-sub" id="btnSettings" data-row="6">
+            <span class="a-tag">CONFIG</span>
+            <span class="a-main">MAPEO DE CONTROLES &amp; CALIBRADOR</span>
+            <span class="a-right" id="bindSummary">A · S · D · F / VFG<em>⚙</em></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BARRA INFERIOR DE PROMPTS ESTILO CONSOLA (ref 2) -->
+    <footer class="prompt-bar">
+      <div class="p-left">BUILD 0.4 · 4 CARRILES · PERFECT ±45 MS</div>
+      <div class="p-right">
+        <span><kbd class="pill pill-a">ENTER / A</kbd> Confirmar</span>
+        <span><kbd class="pill pill-d">↑↓</kbd> Elegir</span>
+        <span><kbd class="pill pill-d">◀▶</kbd> Ajustar</span>
+        <span><kbd class="pill pill-y">C</kbd> Controles</span>
+        <span><kbd class="pill pill-b">ESC</kbd> Pausa</span>
+      </div>
+    </footer>
+  </div>
+</section>
+
+<!-- ================= LOADING ================= -->
+<section class="screen center-screen" id="screenLoading" hidden>
+  <div class="cabinet modal-cab">
+    <div class="cab-head">
+      <span class="cab-title">DSP AUTO-CHARTER</span>
+      <span class="cab-led"><i></i>ANALIZANDO</span>
+    </div>
+    <div class="load">
+      <div class="bars"><i></i><i></i><i></i><i></i></div>
+      <p>procesando <b id="loadingName">—</b></p>
+      <span class="load-sub">STFT · spectral flux · beat tracking · motivos…</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PAUSE ================= -->
+<section class="screen center-screen" id="screenPause" hidden>
+  <div class="cabinet modal-cab">
+    <div class="cab-head">
+      <span class="cab-title">PAUSA</span>
+      <span class="cab-led"><i></i>STANDBY</span>
+    </div>
+    <h2 class="modal-h">¿Seguimos?</h2>
+    <div class="arcade-stack">
+      <button class="a-row a-action is-focus" id="btnResume" type="button">
+        <span class="a-tag">RESUME</span>
+        <span class="a-main">CONTINUAR PARTIDA</span>
+        <span class="a-right"><em>▶</em></span>
+      </button>
+      <button class="a-row a-action" id="btnRestart" type="button">
+        <span class="a-tag">RETRY</span>
+        <span class="a-main">REINICIAR CANCIÓN</span>
+        <span class="a-right"><em>↺</em></span>
+      </button>
+      <button class="a-row a-action" id="btnSettingsPause" type="button">
+        <span class="a-tag">CONFIG</span>
+        <span class="a-main">CONTROLES Y CALIBRACIÓN</span>
+        <span class="a-right"><em>⚙</em></span>
+      </button>
+      <button class="a-row a-action" id="btnQuit" type="button">
+        <span class="a-tag">EXIT</span>
+        <span class="a-main">VOLVER AL MENÚ</span>
+        <span class="a-right"><em>✕</em></span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RESULTS ================= -->
+<section class="screen center-screen" id="screenResults" hidden>
+  <div class="cabinet modal-cab wide">
+    <div class="cab-head">
+      <span class="cab-title" id="rSong">STAGE CLEAR</span>
+      <span class="cab-led"><i id="rLed"></i><span id="rBadge">STAGE CLEAR</span></span>
+    </div>
+    <div class="res-top">
+      <div class="rank" id="rRank" data-rank="S">S</div>
+      <div class="stats">
+        <div><span>SCORE</span><b id="rScore">0</b></div>
+        <div><span>COMBO MÁX</span><b id="rCombo">0</b></div>
+        <div><span>PRECISIÓN</span><b id="rAcc">0%</b></div>
+      </div>
+    </div>
+    <div class="best-line" id="rBestLine">MEJOR EN <b id="rDiffName">NORMAL</b>: <b id="rBestScore">000 000</b> (<b id="rBestRank">S</b>)</div>
+    <div class="counts">
+      <span class="c-p">PERFECT <b id="rPerfect">0</b></span>
+      <span class="c-g">GREAT <b id="rGreat">0</b></span>
+      <span class="c-o">GOOD <b id="rGood">0</b></span>
+      <span class="c-m">FALLO <b id="rMiss">0</b></span>
+    </div>
+    <div class="arcade-stack">
+      <button class="a-row a-action is-focus" id="btnAgain" type="button">
+        <span class="a-tag">AGAIN</span>
+        <span class="a-main">JUGAR OTRA VEZ</span>
+        <span class="a-right"><em>▶</em></span>
+      </button>
+      <button class="a-row a-action" id="btnMenu" type="button">
+        <span class="a-tag">SELECT</span>
+        <span class="a-main">ELEGIR OTRA CANCIÓN</span>
+        <span class="a-right"><em>☰</em></span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SETTINGS MODAL ================= -->
+<aside class="panel-backdrop" id="settings" hidden>
+  <div class="cabinet modal-cab settings-cab">
+    <div class="cab-head">
+      <span class="cab-title">CONTROLES &amp; CALIBRACIÓN</span>
+      <button class="x" id="btnCloseSettings" type="button" aria-label="Cerrar">✕ ESC</button>
+    </div>
+    <div class="panel-body">
+      <p class="p-lbl">Asignación por carril (pulsa para reasignar)</p>
+      <div class="binds-head"><span>CARRIL</span><span>TECLADO</span><span>MANDO (VICTRIX)</span></div>
+      <div class="binds" id="binds"></div>
+
+      <p class="p-lbl">Fondo de vídeo</p>
+      <label class="toggle-row">
+        <input type="checkbox" id="videoBg" checked>
+        <span>Mostrar el vídeo de fondo cuando la canción sea un vídeo</span>
+      </label>
+      <div class="cal-box">
+        <p class="cal-desc">Escucha 2 clicks de cuenta y marca los 8 siguientes con cualquier tecla o botón del mando.</p>
+        <div class="cal-row">
+          <button class="a-btn" id="btnCal" type="button">MEDIR OFFSET (8 TAPS)</button>
+          <span class="cal-stat" id="calStat">LISTO</span>
+        </div>
+      </div>
+
+      <p class="p-lbl">Dificultad por defecto</p>
+      <div class="seg wide">
+        <button type="button" data-diff="easy">Fácil</button>
+        <button type="button" data-diff="normal">Normal</button>
+        <button type="button" data-diff="hard">Difícil</button>
+        <button type="button" data-diff="expert">Extremo</button>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="js/chart.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/testtrack.js"></script>
+<script src="js/library.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
